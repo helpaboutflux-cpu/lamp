@@ -10,6 +10,7 @@ import { state, setRenderer, applyTheme, toggleTheme, parseHash, go, paint, pain
 import { api } from './api.js';
 import { closeAllPops } from './ui.js';
 import { landingView, loginView, dashboardView, sitesView, deploysView, domainsView, analyticsView, formsAllView } from './views-main.js';
+import { newSiteView } from './views-new.js';
 import { siteView } from './views-site.js';
 import { toolsView, settingsView, docsView } from './views-tools.js';
 
@@ -74,6 +75,7 @@ async function route() {
   let view;
   try {
     if (r.name === 'dashboard') view = await dashboardView();
+    else if (r.name === 'new') view = await newSiteView();
     else if (r.name === 'sites') view = await sitesView();
     else if (r.name === 'site') view = await siteView(r);
     else if (r.name === 'deploys') view = await deploysView();
@@ -110,10 +112,7 @@ async function route() {
   if (view.mount) {
     try { await view.mount(host); } catch (e) { host.prepend(document.createRange().createContextualFragment(errorBox(e))); }
   }
-  if (r.query && r.query.get('new') === '1') {
-    const btn = host.querySelector('[data-act="quick-deploy"]');
-    if (btn) btn.click();
-  }
+  if (r.query && r.query.get('new') === '1' && r.name !== 'new') { go('/new'); }
 }
 
 setRenderer(route);
@@ -138,20 +137,7 @@ document.addEventListener('click', (e) => {
     go(el.dataset.path);
   }
   if (act === 'go-account') go('/settings');
-  if (act === 'quick-deploy') {
-    if (state.sites.length) {
-      go('/site/' + encodeURIComponent(state.sites[0].slug) + '/deploy');
-    } else {
-      const form = document.querySelector('[data-new-site]');
-      const wrap = document.querySelector('[data-deploy-wrap]');
-      if (form) {
-        form.hidden = false;
-        if (wrap) wrap.hidden = true;
-        const name = form.querySelector('[data-ns-name]');
-        if (name) name.focus();
-      }
-    }
-  }
+  if (act === 'quick-deploy') go('/new');
   if (act === 'retry') rerender();
 });
 

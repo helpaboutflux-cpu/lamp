@@ -34,7 +34,14 @@ test('QR: 같은 입력은 같은 결과', () => {
 
 test('QR: SVG 출력', () => {
   const svg = qrSvg('https://example.com', { size: 240 });
-  assert.match(svg, /^<svg[^>]+width="240"/);
+  const m = svg.match(/^<svg[^>]+width="(\d+)"[^>]+viewBox="0 0 (\d+) (\d+)"/);
+  assert.ok(m, svg.slice(0, 120));
+  const w = Number(m[1]);
+  // 모듈을 정수 픽셀(unit)로 그리므로 폭은 요청 크기 이하의 배수가 된다
+  assert.ok(w <= 240 && w >= 200, 'width=' + w);
+  assert.equal(Number(m[2]), w);
+  assert.equal(Number(m[3]), w);
+  assert.ok(w % Math.floor(w / 29) === 0 || w % 21 === 0);
   assert.match(svg, /<rect/);
   assert.ok(!svg.includes('NaN'));
 });
@@ -105,4 +112,18 @@ test('템플릿: 4종 모두 index.html 포함', () => {
     assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(files['index.html']), '이모지 없음: ' + t.id);
   }
   assert.equal(templateById('nope').id, TEMPLATES[0].id);
+});
+
+import { SLUG_RE, STARTER } from '../js/views-new.js';
+
+test('새 사이트: 주소 규칙', () => {
+  for (const ok of ['abc', 'my-site-2', 'a1b2c3', 'site-2026']) assert.ok(SLUG_RE.test(ok), ok);
+  for (const bad of ['ab', 'A-b', '-abc', 'abc-', '한글주소', 'a b', 'x'.repeat(41), '']) assert.ok(!SLUG_RE.test(bad), bad);
+});
+
+test('새 사이트: 기본 골격', () => {
+  assert.match(STARTER, /^<!doctype html>/i);
+  assert.match(STARTER, /<title>/);
+  assert.match(STARTER, /lang="ko"/);
+  assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(STARTER), '이모지 없음');
 });

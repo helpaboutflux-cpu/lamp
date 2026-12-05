@@ -1,6 +1,6 @@
 /* Lamp — 랜딩 · 로그인 · 대시보드 · 목록 화면 */
 
-import { $, $$, esc, fmtBytes, fmtNum, fmtDate, relTime, note, store, debounce, slugify, copyText } from './util.js';
+import { $, $$, esc, fmtBytes, fmtNum, fmtDate, relTime, note, store, debounce, copyText } from './util.js';
 import { icon } from './icons.js';
 import { api } from './api.js';
 import { state, go, rerender, paint, thumbFor, errorBox, emptyBox, applyTheme } from './core.js';
@@ -378,30 +378,21 @@ export async function dashboardView() {
   return {
     title: '대시보드',
     sub: state.user ? `${state.user.name}님, 오늘도 가볍게 배포해 보세요.` : '폴더를 끌어다 놓으면 사이트가 됩니다.',
-    actions: `<button class="btn btn--brand" data-act="quick-deploy">${icon('plus', 16)}<span>새 사이트</span></button>`,
+    actions: `<a class="btn btn--brand" href="#/new">${icon('plus', 16)}<span>새 사이트</span></a>`,
     body: `<div class="grid grid--dash">
       <div class="card">
-        <div class="card__head"><div><div class="card__title">사이트 배포</div><div class="card__sub">폴더를 끌어다 놓으면 새 버전이 됩니다</div></div></div>
+        <div class="card__head"><div><div class="card__title">기존 사이트 업데이트</div><div class="card__sub">이미 만든 사이트에 새 버전을 올립니다</div></div>
+          <a class="link link--muted small nowrap" href="#/new">새 사이트 ${icon('arrowRight', 12)}</a></div>
         <div class="card__body stack">
-          ${sites.length ? `<div class="field"><label>배포할 사이트</label>
+          ${sites.length ? `<div class="field"><label>업데이트할 사이트</label>
             ${selectHTML({ name: 'target', block: true, value: first.slug, options: sites.map((s) => ({ value: s.slug, label: s.name, note: 'v' + s.version })) })}
-          </div>` : ''}
-          <div data-deploy-wrap>${sites.length ? deployPanelHTML() : `<div class="drop" data-empty-drop tabindex="0" role="button">
-              <div class="drop__ico">${icon('uploadCloud', 22)}</div>
-              <div class="drop__t">첫 사이트를 만들어 보세요</div>
-              <div class="drop__s">주소와 이름을 정하고 폴더를 끌어다 놓으면 끝납니다</div>
-            </div>`}</div>
-          <div data-new-site hidden>
-            <div class="stack">
-              <div class="field"><label for="ns-name">사이트 이름</label><input class="input" id="ns-name" placeholder="내 포트폴리오" data-ns-name></div>
-              <div class="field"><label for="ns-slug">주소</label>
-                <div class="input-group"><span class="input-group__suffix" style="border-radius:10px 0 0 10px;border-right:0;border-left:1px solid var(--line-2)">lamp/</span>
-                  <input class="input input--mono" id="ns-slug" placeholder="my-portfolio" data-ns-slug style="border-radius:0 10px 10px 0"></div>
-                <span class="hint">영문 소문자·숫자·하이픈 3~40자. 만든 뒤에는 바꿀 수 없습니다.</span>
-              </div>
-              <div class="row"><button class="btn btn--brand" data-act="create-site">${icon('check', 15)}<span>사이트 만들기</span></button></div>
-            </div>
           </div>
+          <div data-deploy-wrap>${deployPanelHTML()}</div>` : `<div class="empty">
+              <div class="empty__ico">${icon('uploadCloud', 22)}</div>
+              <h3>아직 만든 사이트가 없습니다</h3>
+              <p>새 사이트 화면에서 주소와 이름을 정하고 폴더를 끌어다 놓으면 첫 사이트가 만들어집니다.</p>
+              <a class="btn btn--brand mt-8" href="#/new">${icon('plus', 15)}<span>첫 사이트 만들기</span></a>
+            </div>`}
         </div>
       </div>
 
@@ -443,7 +434,7 @@ export async function dashboardView() {
             <td class="hide-sm small dim">${relTime(s.updated)}</td>
             <td style="text-align:right"><a class="btn btn--sm" href="#/site/${encodeURIComponent(s.slug)}">관리</a></td>
           </tr>`).join('')}</tbody>
-        </table></div>` : emptyBox({ ico: 'sites', title: '아직 사이트가 없습니다', text: '위 카드에서 폴더를 끌어다 놓거나 새 사이트를 만들어 보세요.', action: '<button class="btn btn--brand btn--sm mt-8" data-act="quick-deploy">새 사이트 만들기</button>' })}
+        </table></div>` : emptyBox({ ico: 'sites', title: '아직 사이트가 없습니다', text: '새 사이트 화면에서 주소를 정하고 폴더를 끌어다 놓으면 첫 사이트가 만들어집니다.', action: '<a class="btn btn--brand btn--sm mt-8" href="#/new">새 사이트 만들기</a>' })}
       </div>
     </div>
 
@@ -487,53 +478,23 @@ function bindDashboard(root) {
   let currentSlug = root.querySelector('[data-sel="target"]') ? root.querySelector('[data-sel="target"]').dataset.value : (state.sites[0] ? state.sites[0].slug : '');
 
   const wrap = root.querySelector('[data-deploy-wrap]');
-  const newSite = root.querySelector('[data-new-site]');
 
   const mountPanel = () => {
     if (!wrap || !currentSlug) return;
-    wrap.innerHTML = deployPanelHTML();
-    mountDeployPanel(wrap, { slug: currentSlug, onDone: async () => { await loadSitesSafe(true); rerender(); } });
+    const site = state.sites.find((s) => s.slug === currentSlug);
+    wrap.innerHTML = deployPanelHTML({ siteName: site ? site.name : '' });
+    mountDeployPanel(wrap, {
+      slug: currentSlug,
+      siteName: site ? site.name : '',
+      onDone: async () => { await loadSitesSafe(true); rerender(); }
+    });
   };
-  if (currentSlug) mountPanel();
+  if (currentSlug && wrap && root.querySelector('[data-deploy-wrap]')) mountPanel();
 
-  root.addEventListener('sel:change', () => {});
-  const selBtn = root.querySelector('.sel__pop .sel__opt');
   root.querySelectorAll('.sel__opt').forEach((o) => o.addEventListener('click', () => {
     currentSlug = o.dataset.value;
     mountPanel();
   }));
-
-  root.querySelector('[data-act="quick-deploy"]')?.addEventListener('click', () => {
-    if (state.sites.length) { go('/site/' + encodeURIComponent(state.sites[0].slug) + '/deploy'); return; }
-    if (newSite) { newSite.hidden = false; wrap.hidden = true; root.querySelector('[data-ns-name]').focus(); }
-  });
-
-  const nsName = root.querySelector('[data-ns-name]');
-  const nsSlug = root.querySelector('[data-ns-slug]');
-  if (nsName && nsSlug) {
-    nsName.addEventListener('input', () => { if (!nsSlug.dataset.touched) nsSlug.value = slugify(nsName.value); });
-    nsSlug.addEventListener('input', () => { nsSlug.dataset.touched = '1'; nsSlug.value = slugify(nsSlug.value); });
-  }
-
-  root.querySelector('[data-act="create-site"]')?.addEventListener('click', async (e) => {
-    const btn = e.currentTarget;
-    const name = (nsName.value || '').trim();
-    const slug = (nsSlug.value || '').trim();
-    if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(slug)) {
-      note('warn', '주소는 영문 소문자·숫자·하이픈 3~40자로 입력해 주세요.');
-      return;
-    }
-    btn.disabled = true;
-    try {
-      await api.createSite(slug, name || slug);
-      await loadSitesSafe(true);
-      note('ok', '사이트를 만들었습니다. 이제 폴더를 끌어다 놓으세요.');
-      go('/site/' + encodeURIComponent(slug) + '/deploy');
-    } catch (err) {
-      note('bad', err.message);
-      btn.disabled = false;
-    }
-  });
 
   // SEO 진단
   const seoHost = root.querySelector('[data-seo-host]');
@@ -578,7 +539,7 @@ export async function sitesView() {
   return {
     title: '사이트',
     sub: `${sites.length} / ${state.limits.sitesPerUser}개 사용 중 · 사이트당 10MB`,
-    actions: `<a class="btn btn--brand" href="#/dashboard">${icon('plus', 16)}<span>새 사이트</span></a>`,
+    actions: `<a class="btn btn--brand" href="#/new">${icon('plus', 16)}<span>새 사이트</span></a>`,
     body: sites.length ? `<div class="card">
       <div class="table-wrap"><table class="table">
         <thead><tr><th>사이트</th><th class="hide-sm">주소</th><th>상태</th><th class="hide-sm">용량</th><th class="hide-sm">업데이트</th><th></th></tr></thead>
@@ -594,7 +555,7 @@ export async function sitesView() {
           </div></td>
         </tr>`).join('')}</tbody>
       </table></div>
-    </div>` : emptyBox({ ico: 'sites', title: '아직 사이트가 없습니다', text: '대시보드에서 주소와 이름을 정하고 폴더를 끌어다 놓으면 첫 사이트가 만들어집니다.', action: `<a class="btn btn--brand mt-8" href="#/dashboard">첫 사이트 만들기</a>` }),
+    </div>` : emptyBox({ ico: 'sites', title: '아직 사이트가 없습니다', text: '새 사이트 화면에서 주소와 이름을 정하고 폴더를 끌어다 놓으면 첫 사이트가 만들어집니다.', action: `<a class="btn btn--brand mt-8" href="#/new">첫 사이트 만들기</a>` }),
     mount(root) {
       if (!sites.length) return;
     }
@@ -631,7 +592,7 @@ export async function deploysView() {
           <td style="text-align:right"><a class="btn btn--sm" href="#/site/${encodeURIComponent(site.slug)}/deploy">열기</a></td>
         </tr>`).join('')}</tbody>
       </table></div>
-    </div>` : emptyBox({ ico: 'deploys', title: '배포 기록이 없습니다', text: '사이트에 폴더를 끌어다 놓으면 여기에 버전이 쌓입니다.', action: '<a class="btn btn--brand btn--sm mt-8" href="#/dashboard">배포하러 가기</a>' }),
+    </div>` : emptyBox({ ico: 'deploys', title: '배포 기록이 없습니다', text: '새 사이트를 만들고 폴더를 올리면 여기에 버전이 쌓입니다.', action: '<a class="btn btn--brand btn--sm mt-8" href="#/new">새 사이트 만들기</a>' }),
     mount() {}
   };
 }

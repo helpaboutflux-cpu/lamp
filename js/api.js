@@ -56,6 +56,7 @@ export const api = {
   me: () => request('/api/me'),
   sites: () => request('/api/sites'),
   createSite: (slug, name) => request('/api/sites', { method: 'POST', body: { slug, name } }),
+  slugCheck: (slug) => request('/api/slug?slug=' + encodeURIComponent(slug)),
   site: (slug) => request('/api/sites/' + encodeURIComponent(slug)),
   deleteSite: (slug) => request('/api/sites/' + encodeURIComponent(slug), { method: 'DELETE' }),
   patchSite: (slug, patch) => request('/api/sites/' + encodeURIComponent(slug), { method: 'PATCH', body: patch }),

@@ -1,7 +1,7 @@
 /* Lamp — 환경 설정 */
 
 export const CONFIG = {
-  version: '1.1.0',
+  version: '1.2.0',
 
   // Cloudflare Workers + KV 정적 호스팅 엔진
   edge: 'https://lamp-edge.helpaboutflux.workers.dev',

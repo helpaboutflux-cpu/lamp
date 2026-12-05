@@ -6,12 +6,19 @@ KV 연산을 쓰지 않도록 엔진 API와 Supabase를 모두 가짜 응답으�
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import time
 import urllib.request
+from datetime import date, timedelta
+from urllib.parse import parse_qs, urlparse
 
 from playwright.sync_api import sync_playwright
+try:
+    import cv2
+except Exception:  # QR 확인은 선택
+    cv2 = None
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = 8791
@@ -22,6 +29,7 @@ SUPA = "https://foisgisqbyaykrlddvio.supabase.co"
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 now = "2026-11-22T01:30:00.000Z"
+CREATED = []
 
 SITES = [
     {
@@ -64,7 +72,8 @@ FILES = {
 
 ANALYTICS = {
     "ok": True,
-    "daily": [{"date": f"2026-11-{16 + i:02d}", "views": v} for i, v in enumerate([12, 18, 9, 30, 22, 41, 27])],
+    "daily": [{"date": (date.today() - timedelta(days=6 - i)).isoformat(), "views": v}
+              for i, v in enumerate([12, 18, 9, 30, 22, 41, 27])],
     "hours": [{"hour": f"2026-11-22T{h:02d}", "views": h % 5} for h in range(24)],
     "total": 159, "live": 6, "ab": [],
 }
@@ -80,13 +89,50 @@ def mock_api(route):
         route.fulfill(status=status, content_type="application/json",
                       headers={"access-control-allow-origin": "*"}, body=json.dumps(payload))
 
+    if method == "OPTIONS":
+        return route.fulfill(status=204, headers={
+            "access-control-allow-origin": "*",
+            "access-control-allow-methods": "GET,POST,PATCH,DELETE,OPTIONS",
+            "access-control-allow-headers": "authorization,content-type,apikey"})
+
+    if path == "/api/slug" and method == "GET":
+        q = parse_qs(urlparse(url).query).get("slug", [""])[0]
+        if q in ("taken-site",):
+            return send({"ok": True, "slug": q, "available": False, "reason": "taken"})
+        if q in ("api", "assets"):
+            return send({"ok": True, "slug": q, "available": False, "reason": "reserved"})
+        if not re.match(r"^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$", q):
+            return send({"ok": True, "slug": q, "available": False, "reason": "invalid"})
+        return send({"ok": True, "slug": q, "available": True})
+
     if path == "/api/config":
         return send({"ok": True, "limits": {"sitesPerUser": 10, "bytesPerSite": 10485760, "filesPerMinute": 5, "deploysPerMinute": 5, "versionsKept": 20},
                      "base": EDGE, "supabase": {"url": SUPA}, "features": {"githubImport": True, "forms": True, "abtest": True, "password": True}})
     if path == "/api/me":
         return send({"ok": True, "user": {"id": "u1", "name": "테스트 사용자", "email": "test@example.com", "avatar": "", "admin": False}, "sites": [s["slug"] for s in SITES]})
+    if path == "/api/sites" and method == "POST":
+        body = route.request.post_data_json or {}
+        slug = str(body.get("slug") or "")
+        if slug == "taken-site":
+            return send({"ok": False, "error": {"code": "taken", "message": "이미 사용 중인 주소입니다: " + slug}}, 409)
+        if slug == "api":
+            return send({"ok": False, "error": {"code": "reserved", "message": "이 주소는 Lamp가 이미 사용하고 있습니다."}}, 409)
+        site = dict(SITES[0])
+        site.update({"slug": slug, "name": str(body.get("name") or slug), "url": f"{EDGE}/{slug}/",
+                     "previewUrl": f"{EDGE}/p/{slug}/1/", "version": 1, "current": 1, "files": 0, "bytes": 0})
+        CREATED.append(site)
+        return send({"ok": True, "site": site}, 201)
+    if path.startswith("/api/sites/") and path.endswith("/deploy") and method == "POST":
+        slug = path.split("/")[3]
+        body = route.request.post_data_json or {}
+        files = body.get("files") or []
+        site = next((s for s in CREATED if s["slug"] == slug), None) or dict(SITES[0], slug=slug, url=f"{EDGE}/{slug}/")
+        size = sum(len((f.get("text") or "").encode()) or 100 for f in files)
+        return send({"ok": True, "version": dict(site, version=1, current=1, files=len(files), bytes=size),
+                     "deploy": {"v": 1, "ts": now, "message": body.get("message") or "배포 1",
+                                "files": len(files), "bytes": size, "preview": bool(body.get("preview")), "paths": [f.get("path") for f in files]}})
     if path == "/api/sites":
-        return send({"ok": True, "sites": SITES})
+        return send({"ok": True, "sites": SITES + CREATED})
     if path.startswith("/api/sites/") and path.endswith("/files"):
         return send({"ok": True, "version": 3, "paths": list(FILES.keys()), "files": FILES})
     if path.startswith("/api/sites/") and path.endswith("/analytics"):
@@ -234,6 +280,83 @@ def main():
             check("SEO 링 표시", page.locator(".ring").count() == 1)
             page.screenshot(path=os.path.join(ROOT, "tests/shots/dashboard-desktop.png"), full_page=True)
 
+            # ---- 새 사이트 흐름 (새 주소 배포) ----
+            check("상단 새 사이트 링크", page.locator('.topbar__actions a[href="#/new"]').count() == 1)
+            check("사이드바 새 사이트", page.locator(".nav__item--new").count() == 1)
+            check("업데이트 카드 문구", "기존 사이트 업데이트" in page.locator("#view").inner_text())
+            page.click('.topbar__actions a[href="#/new"]')
+            page.wait_for_timeout(800)
+            check("새 사이트 화면", page.locator("[data-ns-slug]").count() == 1)
+            check("새 사이트/업데이트 분리 안내", "항상 새 사이트" in page.locator(".ns-lead").inner_text())
+            page.screenshot(path=os.path.join(ROOT, "tests/shots/new-site.png"), full_page=True)
+
+            page.fill("[data-ns-name]", "두 번째 사이트")
+            page.wait_for_timeout(700)
+            auto_slug = page.input_value("[data-ns-slug]")
+            check("이름에서 주소 자동 생성", len(auto_slug) >= 3 and " " not in auto_slug, auto_slug)
+            check("사용 가능 주소 표시", "사용할 수 있는" in page.locator("[data-slug-state]").inner_text(),
+                  page.locator("[data-slug-state]").inner_text())
+
+            page.fill("[data-ns-slug]", "portfolio")
+            page.wait_for_timeout(500)
+            check("내 사이트 주소 중복 안내", "이미 내 사이트" in page.locator("[data-slug-state]").inner_text(),
+                  page.locator("[data-slug-state]").inner_text())
+            page.fill("[data-ns-slug]", "taken-site")
+            page.wait_for_timeout(800)
+            check("다른 사람 주소 안내", "다른 사람" in page.locator("[data-slug-state]").inner_text(),
+                  page.locator("[data-slug-state]").inner_text())
+
+            ns_dialogs = []
+            page.on("dialog", lambda d: (ns_dialogs.append(d.type), d.dismiss()))
+            page.fill("[data-ns-slug]", "my-second-site")
+            page.wait_for_timeout(700)
+            page.click('[data-act="create"]')
+            page.wait_for_timeout(500)
+            check("내용 없이 배포하면 인라인 안내", page.locator('[data-ns-msg] .note--warn').count() == 1)
+            check("새 사이트 흐름에 팝업 없음", len(ns_dialogs) == 0, ns_dialogs)
+
+            page.click('[data-src="code"]')
+            page.wait_for_timeout(250)
+            page.click('[data-act="fill-starter"]')
+            page.wait_for_timeout(350)
+            check("코드 칸에 골격 입력", "doctype" in page.input_value("[data-code]").lower())
+            check("내용 준비 체크", page.locator('[data-check="content"].is-ok').count() == 1)
+            check("주소 준비 체크", page.locator('[data-check="slug"].is-ok').count() == 1)
+            page.screenshot(path=os.path.join(ROOT, "tests/shots/new-site-filled.png"), full_page=True)
+
+            page.click('[data-act="create"]')
+            page.wait_for_timeout(1800)
+            check("새 사이트 배포 완료 화면", page.locator(".ns-done").count() == 1,
+                  page.locator("#view").inner_text()[:160])
+            check("새 주소 표시", "my-second-site" in page.locator(".ns-done__url").inner_text(),
+                  page.locator(".ns-done__url").inner_text())
+            page.click('.ns-done [data-act="toggle-qr"]')
+            page.wait_for_timeout(350)
+            check("완료 화면 QR", page.locator(".ns-done [data-qr] svg").count() >= 1)
+            if cv2 is not None:
+                qr_png = os.path.join(ROOT, "tests/shots/new-site-qr.png")
+                page.locator(".ns-done__qrbox").screenshot(path=qr_png)
+                img = cv2.imread(qr_png)
+                decoded, _, _ = cv2.QRCodeDetector().detectAndDecode(img) if img is not None else ("", None, None)
+                check("QR로 새 주소를 읽을 수 있음", decoded == f"{EDGE}/my-second-site/", decoded)
+            page.screenshot(path=os.path.join(ROOT, "tests/shots/new-site-done.png"), full_page=True)
+            nav(page, "#/dashboard", 900)
+
+            # 템플릿으로 새 사이트 (중복 주소는 서버 409를 인라인으로 보여 줌)
+            nav(page, "#/new", 800)
+            page.fill("[data-ns-slug]", "taken-site")
+            page.click('[data-src="template"]')
+            page.wait_for_timeout(250)
+            page.locator("[data-tpl]").first.click()
+            page.wait_for_timeout(400)
+            check("템플릿 선택", page.locator("[data-src-info] .note--ok").count() == 1)
+            page.click('[data-act="create"]')
+            page.wait_for_timeout(1200)
+            check("중복 주소는 인라인 오류", page.locator('[data-ns-msg] .note--bad').count() == 1,
+                  page.locator("[data-ns-msg]").inner_text()[:160])
+
+            nav(page, "#/dashboard", 900)
+
             # 사이드바 이동
             page.click('[data-act="go"][data-path="/sites"]')
             page.wait_for_timeout(500)
@@ -257,6 +380,8 @@ def main():
             ]:
                 nav(page, f"#/site/portfolio/{tab}", 900)
                 check(label, page.locator(sel).count() >= 1, page.locator("#view").inner_text()[:120])
+            nav(page, "#/site/portfolio/deploy", 900)
+            check("사이트 배포 탭에 업데이트 안내", page.locator(".deploy-for").count() == 1)
             page.screenshot(path=os.path.join(ROOT, "tests/shots/site-settings.png"), full_page=True)
 
             # IDE 상호작용
@@ -337,6 +462,11 @@ def main():
             check("모바일 사이드바 열림", mpage.locator("#sidebar.is-open").count() == 1)
             mpage.screenshot(path=os.path.join(ROOT, "tests/shots/nav-mobile.png"))
             mpage.click('[data-act="nav-close"]')
+            nav(mpage, "#/new", 900)
+            check("모바일 새 사이트 화면", mpage.locator("[data-ns-slug]").count() == 1)
+            mpage.screenshot(path=os.path.join(ROOT, "tests/shots/new-site-mobile.png"), full_page=True)
+            m_overflow = mpage.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+            check("모바일 새 사이트 가로 넘침 없음", m_overflow <= 2, f"overflow={m_overflow}")
             nav(mpage, "#/site/portfolio/files", 1000)
             mpage.screenshot(path=os.path.join(ROOT, "tests/shots/site-ide-mobile.png"), full_page=True)
             check("모바일 IDE", mpage.locator("[data-editor]").count() == 1)
@@ -356,7 +486,9 @@ def main():
     finally:
         proc.terminate()
 
-    real_errors = [e for e in errors if "favicon" not in e.lower()]
+    real_errors = [e for e in errors if "favicon" not in e.lower()
+                   and "409 (Conflict)" not in e
+                   and "the server responded with a status of 409" not in e]
     print("\n콘솔 오류:", len(real_errors))
     for e in real_errors[:10]:
         print("  -", e[:200])

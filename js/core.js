@@ -95,6 +95,7 @@ export function paintNav() {
   const is = (name, extra) => (r.name === name || (extra && extra())) ? ' aria-current="page"' : '';
   const count = state.sites.length;
   nav.innerHTML = `
+    <button class="nav__item nav__item--new"${is('new')} data-act="go" data-path="/new">${icon('plus', 18)}<span>새 사이트</span></button>
     <button class="nav__item"${is('dashboard')} data-act="go" data-path="/dashboard">${icon('dashboard', 18)}<span>대시보드</span></button>
     <button class="nav__item"${is('sites', () => r.name === 'site')} data-act="go" data-path="/sites">${icon('sites', 18)}<span>사이트</span>${count ? `<span class="nav__count">${count}</span>` : ''}</button>
     <button class="nav__item"${is('deploys')} data-act="go" data-path="/deploys">${icon('deploys', 18)}<span>배포</span></button>

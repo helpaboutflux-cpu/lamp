@@ -74,8 +74,9 @@ export async function siteView(route) {
   } else if (tab === 'deploy') {
     body += `<div class="grid grid--site">
       <div class="card">
-        <div class="card__head"><div><div class="card__title">새 배포</div><div class="card__sub">폴더·ZIP·파일을 끌어다 놓거나 GitHub에서 가져옵니다</div></div></div>
-        <div class="card__body">${deployPanelHTML()}</div>
+        <div class="card__head"><div><div class="card__title">새 배포</div><div class="card__sub">이 사이트의 새 버전을 만듭니다 · 주소는 그대로입니다</div></div>
+          <a class="link link--muted small" href="#/new">새 사이트 ${icon('arrowRight', 12)}</a></div>
+        <div class="card__body">${deployPanelHTML({ siteName: site.name })}</div>
       </div>
       <div class="card">
         <div class="card__head"><div><div class="card__title">버전 타임라인</div><div class="card__sub" data-tl-sub>최근 ${versions.length}개 · 최대 20개 보관</div></div></div>
@@ -86,6 +87,7 @@ export async function siteView(route) {
       bindCommon(root, site);
       mountDeployPanel(root, {
         slug,
+        siteName: site.name,
         onDone: async () => {
           try {
             const fresh = await api.site(slug);

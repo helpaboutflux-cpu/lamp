@@ -1,6 +1,6 @@
 {
   "name": "lamp",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Lamp - 0원 웹 배포 플랫폼 (Cloudflare Workers + KV 정적 호스팅, 내장 IDE, SEO 진단, Forms, 분석)",

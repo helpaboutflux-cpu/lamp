@@ -281,6 +281,9 @@ export function qrMatrix(text) {
 export function qrSvg(text, { size = 220, quiet = 4, dark = '#17150f', light = '#ffffff', radius = 0, title = 'QR 코드' } = {}) {
   const { modules, size: n } = qrMatrix(text);
   const total = n + quiet * 2;
+  // 모듈 한 칸을 정수 픽셀로 잡는다. 소수 배율이면 crispEdges 반올림으로 칸이 붙어 버린다.
+  const unit = Math.max(1, Math.floor(size / total));
+  const px = unit * total;
   let rects = '';
   for (let y = 0; y < n; y++) {
     let start = -1;
@@ -288,13 +291,13 @@ export function qrSvg(text, { size = 220, quiet = 4, dark = '#17150f', light = '
       const on = x < n && modules[y][x];
       if (on && start < 0) start = x;
       if (!on && start >= 0) {
-        rects += `<rect x="${start + quiet}" y="${y + quiet}" width="${x - start}" height="1"/>`;
+        rects += `<rect x="${(start + quiet) * unit}" y="${(y + quiet) * unit}" width="${(x - start) * unit}" height="${unit}"/>`;
         start = -1;
       }
     }
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${total} ${total}" role="img" aria-label="${title}" shape-rendering="crispEdges">
-  <rect width="${total}" height="${total}" fill="${light}"${radius ? ` rx="${radius}"` : ''}/>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${px} ${px}" role="img" aria-label="${title}" shape-rendering="geometricPrecision" style="stroke:none">
+  <rect width="${px}" height="${px}" fill="${light}"${radius ? ` rx="${radius}"` : ''}/>
   <g fill="${dark}">${rects}</g>
 </svg>`;
 }

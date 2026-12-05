@@ -8,8 +8,8 @@ import { TEMPLATES } from './templates.js';
 
 const MAX = 10 * 1024 * 1024;
 
-export function deployPanelHTML() {
-  return `<div class="drop" data-drop tabindex="0" role="button" aria-label="사이트 파일 끌어다 놓기">
+export function deployPanelHTML({ siteName = '' } = {}) {
+  return `${siteName ? `<div class="deploy-for">${icon('refresh', 14)}<span><b>${esc(siteName)}</b> 사이트의 새 버전으로 배포합니다. 새 주소를 만들려면 <a class="link" href="#/new">새 사이트</a>에서 하세요.</span></div>` : ''}<div class="drop" data-drop tabindex="0" role="button" aria-label="사이트 파일 끌어다 놓기">
       <div class="drop__ico">${icon('uploadCloud', 22)}</div>
       <div class="drop__t">사이트 폴더를 여기로 끌어다 놓으세요</div>
       <div class="drop__s">또는 눌러서 파일 선택 · HTML 한 장도 됩니다 · 최대 10MB</div>
@@ -32,7 +32,7 @@ export function deployPanelHTML() {
     <div data-panel-host class="mt-8"></div>`;
 }
 
-export function mountDeployPanel(root, { slug, onDone, openTab }) {
+export function mountDeployPanel(root, { slug, siteName, onDone, openTab }) {
   const host = root.querySelector('[data-panel-host]');
   const drop = root.querySelector('[data-drop]');
   const fileInput = root.querySelector('[data-file-input]');

@@ -976,6 +976,17 @@ async function handleApi(req, env, ctx, url) {
     return json({ ok: true, user: { id: user.id, name: user.name, email: user.email, avatar: user.avatar, provider: user.provider || 'email', admin: !!user.admin }, sites });
   }
 
+  if (parts[0] === 'slug' && method === 'GET') {
+    const slug = String(url.searchParams.get('slug') || '').toLowerCase().trim();
+    if (!SLUG_RE.test(slug)) return json({ ok: true, slug, available: false, reason: 'invalid' });
+    if (RESERVED.has(slug)) return json({ ok: true, slug, available: false, reason: 'reserved' });
+    const existing = await getSite(env, slug);
+    if (existing) {
+      return json({ ok: true, slug, available: false, reason: existing.ownerId === user.id ? 'yours' : 'taken' });
+    }
+    return json({ ok: true, slug, available: true });
+  }
+
   if (parts[0] === 'sites' && parts.length === 1) {
     if (method === 'GET') {
       const slugs = await userSites(env, user.id);

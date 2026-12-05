@@ -1,13 +1,13 @@
 # Lamp — 폴더 하나면, 사이트 하나
 
-0원 웹 배포 플랫폼 **Lamp** v1.0입니다. 폴더나 ZIP을 끌어다 놓으면 Cloudflare Workers + KV 위에
+0원 웹 배포 플랫폼 **Lamp** v1.2입니다. 폴더나 ZIP을 끌어다 놓으면 Cloudflare Workers + KV 위에
 정적 사이트가 만들어지고, 버전 되돌리기·내장 편집기·SEO 진단·폼 수집·방문자 분석·문서 생성기를
 한 화면에서 씁니다.
 
-- **앱 주소(라이브)**: https://lamp-edge.helpaboutflux.workers.dev — 이 워커가 대시보드와 호스팅을 함께 제공합니다. (v1.1.0)
+- **앱 주소(라이브)**: https://lamp-edge.helpaboutflux.workers.dev — 이 워커가 대시보드와 호스팅을 함께 제공합니다. (v1.2.0)
 - 저장소: https://github.com/helpaboutflux-cpu/lamp
   (GitHub Pages로도 띄울 수 있게 구성돼 있습니다. 저장소 Settings → Pages → Deploy from a branch: `main` / `(root)` 를 켜면 `https://helpaboutflux-cpu.github.io/lamp/` 로 열립니다. App 권한에 Pages 설정 권한이 없어 자동 활성화는 하지 못했습니다.)
-- Cloudflare Pages 업로드 스크립트도 들어 있습니다(`worker/deploy_pages.py`). 이 계정에서는 아직 서브도메인이 500을 반환해 워커 호스팅을 기본으로 씁니다.
+- Cloudflare Pages 업로드 스크립트도 들어 있습니다(`worker/deploy_pages.py`). 페이지 주소는 https://lamp-8va.pages.dev — 초기 업로드 방식(매니페스트만 전송)이 원인이던 500을 2026-11-22 업로드 방식 수정(자산 등록 → 매니페스트 3단계)으로 고쳤습니다.
 - 로그인: Supabase Auth (`foisgisqbyaykrlddvio`)
 
 ## 구성
@@ -25,6 +25,7 @@ js/
   seo.js              SEO 진단 + 문서 생성기
   qr.js               QR 인코더 (외부 라이브러리 없음)
   templates.js        스타터 템플릿 4종
+  views-new.js        새 사이트 만들기(주소 확인 → 내용 → 새 주소로 배포)
   views-main.js       랜딩·로그인·대시보드·목록 화면
   views-site.js       사이트 상세(개요·배포·설정)
   views-ide.js        IDE·SEO·방문자·Forms
@@ -44,7 +45,8 @@ tests/
 
 | 기능 | 설명 |
 | --- | --- |
-| 배포 | 폴더·ZIP·개별 파일 드래그, GitHub 공개 저장소 가져오기, 템플릿 4종 |
+| 새 사이트 | `#/new` 한 화면에서 이름·주소(실시간 중복 확인) → 파일/폴더/ZIP 또는 코드 붙여넣기 또는 템플릿 → 새 주소로 즉시 배포, 완료 화면에서 열기·복사·QR |
+| 배포 | 폴더·ZIP·개별 파일 드래그, GitHub 공개 저장소 가져오기, 템플릿 4종 (기존 사이트 업데이트) |
 | 버전 | 배포마다 버전 생성, 원클릭 롤백, 버전별 프리뷰(`/p/<slug>/<v>/`), ZIP 내려받기 |
 | 규칙 파일 | `_redirects`, `_headers`, `404.html`, `index.html` |
 | IDE | 파일 트리 + 구문 강조 편집기 + 실시간 미리보기(PC 분할 / 모바일 탭) → 재배포 |
