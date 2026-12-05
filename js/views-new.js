@@ -76,7 +76,8 @@ export async function newSiteView() {
               </div>
               <div class="field"><label for="ns-slug">주소</label>
                 <div class="ns-slug">
-                  <span class="ns-slug__pre">${esc(BASE_HOST)}/</span>
+                  <span class="ns-slug__pre ns-slug__pre--full">${esc(BASE_HOST)}/</span>
+                  <span class="ns-slug__pre ns-slug__pre--short">…workers.dev/</span>
                   <input class="input input--mono" id="ns-slug" placeholder="my-portfolio" spellcheck="false" autocomplete="off" data-ns-slug>
                 </div>
                 <div class="hint ns-slug__state" data-slug-state>영문 소문자·숫자·하이픈 3~40자</div>
@@ -88,7 +89,7 @@ export async function newSiteView() {
             <div class="card__head"><div><div class="card__title">2 · 올릴 내용</div><div class="card__sub">파일·폴더·ZIP, 코드, 템플릿 중 하나</div></div></div>
             <div class="card__body">
               <div class="ns-src" role="tablist" aria-label="내용 고르기">
-                <button class="ns-src__btn" data-src="upload" aria-pressed="true" type="button">${icon('uploadCloud', 16)}<span>파일·폴더·ZIP</span></button>
+                <button class="ns-src__btn" data-src="upload" aria-pressed="true" type="button">${icon('uploadCloud', 16)}<span>파일·ZIP</span></button>
                 <button class="ns-src__btn" data-src="code" aria-pressed="false" type="button">${icon('code', 16)}<span>코드 붙여넣기</span></button>
                 <button class="ns-src__btn" data-src="template" aria-pressed="false" type="button">${icon('layers', 16)}<span>템플릿</span></button>
               </div>
