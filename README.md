@@ -118,8 +118,13 @@ python3 worker/upload_dashboard.py --token "$CF_API_TOKEN" --account "$CF_ACCOUN
 - **LK ID** — Soft Hub LK 로그인(`.../oauth.html`)이 일회용 `code`를 돌려주면, 엔진의
   `POST /api/lk/session` 이 `oauth_exchange_code` 로 프로필(고유 ID·닉네임·색)을 받아
   `SECRET_SALT` 로 서명한 Lamp 세션 토큰(30일)을 발급합니다. 서비스 키는 쓰지 않습니다.
-  `client_id`는 `worker/lamp-edge.js` 의 `LK.clientId` 와 `js/config.js` 의 `lk.clientId` 가 같아야 하고,
-  돌아올 주소는 정확히 `https://lamp-edge.helpaboutflux.workers.dev/` 입니다.
+  `client_id`는 `worker/lamp-edge.js` 의 `LK.clientId` 와 `js/config.js` 의 `lk.clientId` 가 같아야 합니다.
+  돌아올 주소는 **앱이 실제로 열린 주소**(`auth.js` 의 `appRoot()`, 끝 슬래시 포함)이고, 이 주소는 두 곳에 있어야 합니다.
+  1. Soft Hub `oauth_clients` 의 `redirect_uris` (동의 화면이 정확히 일치하는지 검사)
+     — 현재 `https://lamp-edge.helpaboutflux.workers.dev/`, `https://lamp-8va.pages.dev/` 등록됨
+  2. 엔진 `LK_APP_ORIGINS` (`worker/lamp-edge.js`, 또는 바인딩 `LAMP_APP_ORIGINS` 에 쉼표로 추가)
+  둘 중 하나만 빠지면 `등록된 주소로만 돌아갈 수 있습니다`(동의 화면) 또는 `돌아올 주소가 올바르지 않습니다`(코드 교환)가 납니다.
+  앱을 새 주소로 옮기면 두 곳을 함께 갱신하세요.
 
 ## 테스트
 
