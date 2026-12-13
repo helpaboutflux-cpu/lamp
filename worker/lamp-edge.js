@@ -138,11 +138,28 @@ async function lkReadToken(token, env) {
   };
 }
 
+/* Lamp 앱이 열릴 수 있는 주소들. 앱은 지금 열린 주소(appRoot)를 redirect_uri 로 넘기므로
+   Lamp 대시보드를 새 주소로 옮기면 여기에도 추가해야 한다.
+   승인 코드에 묶인 redirect_uri 의 실제 검증은 oauth_exchange_code 가 한다. */
+const LK_APP_ORIGINS = [
+  'https://lamp-edge.helpaboutflux.workers.dev',   // 엔진이 직접 서빙하는 기본 주소
+  'https://lamp-8va.pages.dev',                    // Cloudflare Pages 대시보드
+  'https://helpaboutflux-cpu.github.io/lamp'       // GitHub Pages (켜져 있는 경우)
+];
+
+function lkRedirectAllowed(redirectUri, env) {
+  const target = String(redirectUri || '').trim();
+  if (!/^https:\/\//i.test(target)) return false;
+  const list = LK_APP_ORIGINS.slice();
+  if (env && env.LAMP_APP_ORIGINS) list.push(...String(env.LAMP_APP_ORIGINS).split(','));
+  const norm = (u) => String(u || '').trim().replace(/\/+$/, '') + '/';
+  const want = norm(target);
+  return list.filter(Boolean).map(norm).includes(want);
+}
+
 async function lkExchange(code, redirectUri, env) {
   if (!lkLoginEnabled()) return { error: fail('LK ID 로그인이 아직 준비되지 않았습니다.', 503, 'lk_not_configured') };
-  const allowed = [env.PUBLIC_BASE || '', 'https://lamp-edge.helpaboutflux.workers.dev']
-    .filter(Boolean).map((b) => b.replace(/\/$/, '') + '/');
-  if (!allowed.includes(redirectUri)) {
+  if (!lkRedirectAllowed(redirectUri, env)) {
     return { error: fail('돌아올 주소가 올바르지 않습니다.', 400, 'lk_bad_redirect') };
   }
   if (!/^lk_[a-f0-9]{8,80}$/i.test(code)) return { error: fail('승인 코드가 올바르지 않습니다.', 400, 'lk_bad_code') };
